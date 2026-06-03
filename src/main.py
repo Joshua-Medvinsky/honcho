@@ -19,6 +19,14 @@ from sentry_sdk.integrations.starlette import StarletteIntegration
 from src._version import HONCHO_VERSION
 from src.cache.client import close_cache, init_cache
 from src.config import settings
+
+# Security: warn when auth is disabled
+import logging as _sec_logging
+if not settings.AUTH.USE_AUTH:
+    _sec_logging.getLogger(__name__).warning(
+        "AUTH_USE_AUTH is disabled — all API endpoints are accessible without authentication. "
+        "This should only be used in development or isolated environments."
+    )
 from src.db import engine, register_db_query_instrumentation, request_context
 from src.exceptions import HonchoException
 from src.routers import (

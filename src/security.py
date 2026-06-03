@@ -164,7 +164,7 @@ async def auth(
 ) -> JWTParams:
     """Authenticate the given JWT and return the decoded parameters."""
     if not settings.AUTH.USE_AUTH:
-        return JWTParams(t="", ad=True)
+        return JWTParams(t="", ad=False)
     if not credentials or not credentials.credentials:
         logger.warning("No access token provided")
         raise AuthenticationException("No access token provided")
