@@ -668,6 +668,8 @@ class WebhookEndpointCreate(WebhookEndpointBase):
     @field_validator("url")
     @classmethod
     def validate_webhook_url(cls, v: str) -> str:
+        import socket
+
         parsed = urlparse(v)
 
         if not all([parsed.scheme, parsed.netloc]):
@@ -675,16 +677,26 @@ class WebhookEndpointCreate(WebhookEndpointBase):
 
         # Only allow HTTP/HTTPS
         if parsed.scheme not in ["http", "https"]:
-            raise ValueError("Only HTTP and HTTPS URLs are allowed")
+            raise ValueError("Only HTTP and HTTPS URLs are not allowed")
+
+        def _is_blocked_ip(ip_obj):
+            return ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved
 
         # Block private/internal addresses
         if parsed.hostname:
             try:
-                ip_address = ipaddress.ip_address(parsed.hostname)
-                if ip_address.is_private:
-                    raise ValueError("Private IP addresses are not allowed")
+                ip_obj = ipaddress.ip_address(parsed.hostname)
+                if _is_blocked_ip(ip_obj):
+                    raise ValueError("Private/internal IP addresses are not allowed")
             except ValueError:  # Not an IP address, might be a hostname
-                pass
+                try:
+                    resolved = socket.getaddrinfo(parsed.hostname, None)
+                    for _, _, _, _, addr in resolved:
+                        ip_obj = ipaddress.ip_address(addr[0])
+                        if _is_blocked_ip(ip_obj):
+                            raise ValueError(f"Hostname resolves to blocked IP: {addr[0]}")
+                except socket.gaierror:
+                    raise ValueError(f"Cannot resolve hostname: {parsed.hostname}")
 
         return v
 
